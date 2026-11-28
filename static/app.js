@@ -495,6 +495,54 @@ function bindEvents() {
     btnHistoryZip.addEventListener('click', downloadHistoryZip);
   }
 
+  const btnEmailAlerts = $('btn-email-alerts');
+  if (btnEmailAlerts) {
+    btnEmailAlerts.addEventListener('click', openEmailAlertsModal);
+  }
+  const emailModalClose = $('email-modal-close');
+  if (emailModalClose) {
+    emailModalClose.addEventListener('click', () => $('modal-email-alerts').classList.add('hidden'));
+  }
+  const modalEmailBackdrop = $('modal-email-alerts');
+  if (modalEmailBackdrop) {
+    modalEmailBackdrop.addEventListener('click', (e) => {
+      if (e.target === modalEmailBackdrop) modalEmailBackdrop.classList.add('hidden');
+    });
+  }
+  const emailSearch = $('email-station-search');
+  if (emailSearch) {
+    emailSearch.addEventListener('input', renderEmailStationList);
+  }
+  const emailForm = $('email-alert-form');
+  if (emailForm) {
+    emailForm.addEventListener('submit', submitEmailSubscription);
+  }
+  const emailInput = $('email-sub-input');
+  if (emailInput) {
+    let lookupTimer = null;
+    emailInput.addEventListener('input', () => {
+      clearTimeout(lookupTimer);
+      lookupTimer = setTimeout(lookupEmailSubscription, 450);
+    });
+    emailInput.addEventListener('blur', lookupEmailSubscription);
+  }
+  const btnPauseEmail = $('btn-pause-email-sub');
+  if (btnPauseEmail) {
+    btnPauseEmail.addEventListener('click', togglePauseEmailSubscription);
+  }
+  const btnDeactEmail = $('btn-deact-email-sub');
+  if (btnDeactEmail) {
+    btnDeactEmail.addEventListener('click', deactivateEmailSubscription);
+  }
+  const btnEmailCount = $('email-selected-count');
+  if (btnEmailCount) {
+    btnEmailCount.addEventListener('click', () => {
+      _emailOnlySelected = !_emailOnlySelected;
+      btnEmailCount.classList.toggle('active', _emailOnlySelected);
+      renderEmailStationList();
+    });
+  }
+
   // Delegación para listas (sin onclick inline)
   $('alertas-list').addEventListener('click', (e) => {
     const card = e.target.closest('[data-codigo]');
@@ -1462,6 +1510,18 @@ function renderAlerts() {
     el('span', {}, icon('fa-solid fa-ruler'), ` Umbral: ${fmt(a.umbral, 3)} ${a.unidad}`),
     el('span', {}, `📡 Medición: ${t.shortText} (${t.relText})`));
     const srcText = `${a.fuente} · Sinc: ${sincTime}${a.dato_antiguo ? ' · dato antiguo' : ''}`;
+    const msgDiv = el('div', { class: 'alert-msg' });
+    const msgStr = String(a.mensaje || '');
+    const mVal = /(valor medido\s+[\d.,]+)/i.exec(msgStr);
+    if (mVal) {
+      const idx = mVal.index;
+      if (idx > 0) msgDiv.append(document.createTextNode(msgStr.slice(0, idx)));
+      msgDiv.append(el('strong', { class: 'alert-val-highlight', text: mVal[1] }));
+      const rest = msgStr.slice(idx + mVal[1].length);
+      if (rest) msgDiv.append(document.createTextNode(rest));
+    } else {
+      msgDiv.textContent = msgStr;
+    }
     const card = el('div', {
       class: `alert-card ${a.nivel_alerta}`, tabindex: '0',
       'data-codigo': a.codigo, 'data-categoria': a.tipo_elemento,
@@ -1469,7 +1529,7 @@ function renderAlerts() {
     },
     el('div', { class: 'alert-top' }, el('span', { class: 'alert-title', text: a.nombre }), badge(a.nivel_alerta)),
     el('div', { class: 'alert-source', text: srcText }),
-    el('div', { class: 'alert-msg', text: a.mensaje }),
+    msgDiv,
     meta);
     box.append(card);
   });
@@ -1555,6 +1615,9 @@ function renderList(items) {
       },
       umbral.hasRule ? icon('fa-solid fa-ruler') : null,
       umbral.text);
+      const subDisplay = (i.alerta && i.alerta.valor_actual != null)
+        ? `${i.comuna || '--'} · Medido: ${fmt(i.alerta.valor_actual, 3)} ${i.alerta.unidad || 'm'}`
+        : `${sub} · ${i.codigo}`;
       frag.append(el('div', {
         class: `station-item estado-${levelClass(estado)}`,
         tabindex: '0',
@@ -1565,7 +1628,7 @@ function renderList(items) {
         el('div', { class: 'station-item-name', text: i.nombre }),
         badge(estado)),
       el('div', { class: 'station-item-mid' },
-        el('div', { class: 'station-item-sub', text: `${sub} · ${i.codigo}` }),
+        el('div', { class: 'station-item-sub', text: subDisplay }),
         umbralEl),
       meta));
     });
@@ -2379,6 +2442,211 @@ async function downloadHistoryZip() {
     toast(`✓ Respaldo anual descargado (${filename})`, 'ok');
   } catch (err) {
     toast(`No se pudo descargar el ZIP: ${err.message}`, 'error');
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+
+const _emailSelectedCodes = new Set();
+const _emailSelectedMeta = new Map();
+let _emailCurrentPaused = false;
+let _emailOnlySelected = false;
+
+function openEmailAlertsModal() {
+  const modal = $('modal-email-alerts');
+  if (!modal) return;
+  _emailOnlySelected = false;
+  const cntBtn = $('email-selected-count');
+  if (cntBtn) cntBtn.classList.remove('active');
+  modal.classList.remove('hidden');
+  renderEmailStationList();
+  lookupEmailSubscription();
+  const inp = $('email-sub-input');
+  if (inp) inp.focus();
+}
+
+async function lookupEmailSubscription() {
+  const inp = $('email-sub-input');
+  const statusEl = $('email-sub-status');
+  const btnPause = $('btn-pause-email-sub');
+  const btnDeact = $('btn-deact-email-sub');
+  const email = (inp && inp.value || '').trim();
+  if (!email || !email.includes('@')) {
+    if (statusEl) statusEl.classList.add('hidden');
+    if (btnPause) btnPause.classList.add('hidden');
+    if (btnDeact) btnDeact.classList.add('hidden');
+    return;
+  }
+  try {
+    const res = await api(`/api/suscripciones/estado?email=${encodeURIComponent(email)}`);
+    if (!res || !res.exists) {
+      if (statusEl) {
+        statusEl.textContent = 'Nuevo registro';
+        statusEl.classList.remove('hidden', 'is-active', 'is-paused');
+      }
+      if (btnPause) btnPause.classList.add('hidden');
+      if (btnDeact) btnDeact.classList.add('hidden');
+      return;
+    }
+    _emailSelectedCodes.clear();
+    _emailSelectedMeta.clear();
+    (res.stations || []).forEach((c) => _emailSelectedCodes.add(String(c)));
+    (res.stations_info || []).forEach((st) => _emailSelectedMeta.set(String(st.codigo), st));
+    const lvls = new Set(res.levels || []);
+    document.querySelectorAll('input[name="email-level"]').forEach((chk) => {
+      chk.checked = lvls.has(chk.value);
+    });
+    _emailCurrentPaused = !!res.paused;
+    if (statusEl) {
+      statusEl.textContent = _emailCurrentPaused ? 'Suscripción pausada' : (res.verified ? 'Suscripción activa' : 'Pendiente confirmación');
+      statusEl.classList.remove('hidden', 'is-active', 'is-paused');
+      if (_emailCurrentPaused) statusEl.classList.add('is-paused');
+      else if (res.verified) statusEl.classList.add('is-active');
+    }
+    if (btnPause) {
+      btnPause.classList.remove('hidden');
+      const span = btnPause.querySelector('span');
+      const ic = btnPause.querySelector('i');
+      if (span) span.textContent = _emailCurrentPaused ? 'Reanudar alertas' : 'Pausar alertas';
+      if (ic) ic.className = _emailCurrentPaused ? 'fa-solid fa-play' : 'fa-solid fa-pause';
+    }
+    if (btnDeact) btnDeact.classList.remove('hidden');
+    renderEmailStationList();
+  } catch (_) {
+    /* ignorar */
+  }
+}
+
+async function togglePauseEmailSubscription() {
+  const email = ($('email-sub-input') && $('email-sub-input').value || '').trim();
+  if (!email) return;
+  const btn = $('btn-pause-email-sub');
+  if (btn) btn.disabled = true;
+  try {
+    const res = await api('/api/suscripciones/pausar', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, paused: !_emailCurrentPaused }),
+    });
+    toast(res.mensaje || 'Estado actualizado', 'ok');
+    await lookupEmailSubscription();
+  } catch (err) {
+    toast(err.message || 'No se pudo actualizar', 'error');
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+
+async function deactivateEmailSubscription() {
+  const email = ($('email-sub-input') && $('email-sub-input').value || '').trim();
+  if (!email) return;
+  const btn = $('btn-deact-email-sub');
+  if (btn) btn.disabled = true;
+  try {
+    const res = await api('/api/suscripciones/desactivar', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email }),
+    });
+    _emailSelectedCodes.clear();
+    renderEmailStationList();
+    toast(res.mensaje || 'Alertas desactivadas', 'ok');
+    await lookupEmailSubscription();
+  } catch (err) {
+    toast(err.message || 'No se pudo desactivar', 'error');
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+
+function updateEmailSelectedCount() {
+  const badge = $('email-selected-count');
+  if (badge) {
+    badge.textContent = _emailOnlySelected
+      ? `${_emailSelectedCodes.size} seleccionados (ver todos)`
+      : `${_emailSelectedCodes.size} seleccionados`;
+  }
+}
+
+function renderEmailStationList() {
+  const box = $('email-station-list');
+  if (!box) return;
+  const q = (($('email-station-search') && $('email-station-search').value) || '').toLowerCase().trim();
+  const byCode = new Map();
+  [...(State.estaciones || []), ...(State.embalses || [])].forEach((s) => {
+    const cod = String(s.codigo || '');
+    if (cod && !byCode.has(cod)) byCode.set(cod, s);
+  });
+  _emailSelectedMeta.forEach((st, cod) => {
+    if (!byCode.has(cod)) byCode.set(cod, st);
+  });
+  _emailSelectedCodes.forEach((cod) => {
+    if (!byCode.has(cod)) byCode.set(cod, { codigo: cod, nombre: cod, comuna: '' });
+  });
+
+  const allItems = Array.from(byCode.values()).filter((s) => {
+    const cod = String(s.codigo || '');
+    if (_emailOnlySelected && !_emailSelectedCodes.has(cod)) return false;
+    if (!q) return true;
+    return `${s.nombre || ''} ${s.comuna || ''} ${cod}`.toLowerCase().includes(q);
+  });
+
+  const selectedItems = allItems.filter((s) => _emailSelectedCodes.has(String(s.codigo || '')));
+  const unselectedItems = allItems.filter((s) => !_emailSelectedCodes.has(String(s.codigo || ''))).slice(0, 120);
+  const list = [...selectedItems, ...unselectedItems];
+
+  box.replaceChildren();
+  if (list.length === 0) {
+    box.appendChild(el('div', { class: 'email-label', text: 'No se encontraron estaciones.' }));
+    updateEmailSelectedCount();
+    return;
+  }
+  list.forEach((st) => {
+    const cod = String(st.codigo || '');
+    const isChecked = _emailSelectedCodes.has(cod);
+    const chk = el('input', { type: 'checkbox', value: cod });
+    chk.checked = isChecked;
+    const row = el('label', { class: `email-station-item${isChecked ? ' is-checked' : ''}` },
+      chk,
+      el('span', { text: st.nombre || cod }),
+      el('span', { class: 'email-station-meta', text: st.comuna || cod }),
+    );
+    chk.addEventListener('change', () => {
+      if (chk.checked) {
+        _emailSelectedCodes.add(cod);
+        _emailSelectedMeta.set(cod, st);
+      } else {
+        _emailSelectedCodes.delete(cod);
+      }
+      row.classList.toggle('is-checked', chk.checked);
+      updateEmailSelectedCount();
+    });
+    box.appendChild(row);
+  });
+  updateEmailSelectedCount();
+}
+
+async function submitEmailSubscription(e) {
+  e.preventDefault();
+  const email = ($('email-sub-input') && $('email-sub-input').value || '').trim();
+  const levels = Array.from(document.querySelectorAll('input[name="email-level"]:checked')).map((c) => c.value);
+  const stations = Array.from(_emailSelectedCodes);
+  if (stations.length === 0) {
+    toast('Selecciona al menos un río o estación.', 'error');
+    return;
+  }
+  const btn = $('btn-save-email-sub');
+  if (btn) btn.disabled = true;
+  try {
+    const res = await api('/api/suscripciones', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, stations, levels }),
+    });
+    toast(res.mensaje || '✓ Alerta por correo guardada', 'ok');
+    $('modal-email-alerts').classList.add('hidden');
+  } catch (err) {
+    toast(err.message || 'No se pudo guardar la suscripción', 'error');
   } finally {
     if (btn) btn.disabled = false;
   }

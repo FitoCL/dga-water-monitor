@@ -22,6 +22,10 @@ from flask import Flask, Response, abort, jsonify, render_template, request
 from werkzeug.exceptions import HTTPException
 
 from dga_service import CODE_RE, DATA_DIR, REGIONES, finite_number, service
+from email_alerts import EmailAlertManager
+
+email_manager = EmailAlertManager(os.path.join(DATA_DIR, "email_subscriptions.db"))
+service.on_alerts_callback = email_manager.process_alerts
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 log = logging.getLogger("app")
@@ -264,6 +268,91 @@ def force_sync():
         region = None
     ok, msg = service.request_sync(region=region)
     return jsonify({"status": "ok" if ok else "rechazado", "mensaje": msg}), (202 if ok else 429)
+
+
+@app.route("/api/suscripciones", methods=["POST"])
+def create_email_subscription():
+    require_write_access()
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        abort(400, description="Cuerpo JSON inválido.")
+    email = str(data.get("email", "")).strip()
+    raw_stations = data.get("stations") or []
+    raw_levels = data.get("levels") or ["CRITICO", "ADVERTENCIA"]
+    if not isinstance(raw_stations, list) or not isinstance(raw_levels, list):
+        abort(400, description="Formato de estaciones o niveles inválido.")
+    stations = [str(c).strip() for c in raw_stations if CODE_RE.match(str(c).strip())]
+    stations = list(dict.fromkeys(stations))[:50]
+    ok, msg, pending = email_manager.subscribe(email, stations, raw_levels, base_url=request.host_url)
+    if not ok:
+        abort(400, description=msg)
+    return jsonify({"status": "ok", "mensaje": msg, "pendiente_confirmacion": pending})
+
+
+@app.route("/api/suscripciones/estado")
+def get_email_subscription_status():
+    email = request.args.get("email", "").strip()
+    res = email_manager.get_subscription(email)
+    if res.get("exists"):
+        info = []
+        for cod in res.get("stations", []):
+            nombre, meta = service._station_name(cod)
+            info.append({
+                "codigo": cod,
+                "nombre": nombre or cod,
+                "comuna": (meta or {}).get("comuna") or "",
+            })
+        res["stations_info"] = info
+    return jsonify(res)
+
+
+@app.route("/api/suscripciones/pausar", methods=["POST"])
+def pause_email_subscription():
+    require_write_access()
+    data = request.get_json(silent=True) or {}
+    email = str(data.get("email", "")).strip()
+    paused = bool(data.get("paused", True))
+    ok, msg = email_manager.set_paused(email, paused)
+    if not ok:
+        abort(400, description=msg)
+    return jsonify({"status": "ok", "mensaje": msg, "paused": paused})
+
+
+@app.route("/api/suscripciones/desactivar", methods=["POST"])
+def deactivate_email_subscription():
+    require_write_access()
+    data = request.get_json(silent=True) or {}
+    email = str(data.get("email", "")).strip()
+    ok, msg = email_manager.deactivate(email)
+    if not ok:
+        abort(400, description=msg)
+    return jsonify({"status": "ok", "mensaje": msg})
+
+
+@app.route("/api/suscripciones/confirmar")
+def confirm_email_subscription():
+    token = request.args.get("token", "").strip()
+    ok, msg = email_manager.confirm_token(token)
+    return Response(
+        f"<!doctype html><html lang='es'><body style='font-family:sans-serif;background:#070b12;color:#e2e8f0;padding:40px;text-align:center'>"
+        f"<h2>{'✓ Suscripción confirmada' if ok else 'Aviso'}</h2><p>{msg}</p>"
+        f"<p><a href='/' style='color:#38bdf8'>Volver a DGA Water Monitor</a></p></body></html>",
+        status=200 if ok else 400,
+        mimetype="text/html",
+    )
+
+
+@app.route("/api/suscripciones/baja")
+def unsubscribe_email_subscription():
+    token = request.args.get("token", "").strip()
+    ok, msg = email_manager.unsubscribe_token(token)
+    return Response(
+        f"<!doctype html><html lang='es'><body style='font-family:sans-serif;background:#070b12;color:#e2e8f0;padding:40px;text-align:center'>"
+        f"<h2>{'Suscripción cancelada' if ok else 'Aviso'}</h2><p>{msg}</p>"
+        f"<p><a href='/' style='color:#38bdf8'>Volver a DGA Water Monitor</a></p></body></html>",
+        status=200 if ok else 400,
+        mimetype="text/html",
+    )
 
 
 # ----------------------------------------------------------------------------- arranque

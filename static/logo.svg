@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" fill="none">
+  <defs>
+    <linearGradient id="dga-grad" x1="12" y1="6" x2="52" y2="58" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#38bdf8"/>
+      <stop offset="100%" stop-color="#06b6d4"/>
+    </linearGradient>
+  </defs>
+  <!-- Gota hidrométrica principal -->
+  <path d="M32 6C32 6 14 25.5 14 38.5C14 48.44 22.06 56.5 32 56.5C41.94 56.5 50 48.44 50 38.5C50 25.5 32 6 32 6Z"
+        stroke="url(#dga-grad)" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" fill="rgba(56, 189, 248, 0.12)"/>
+  <!-- Ondas de caudal / nivel -->
+  <path d="M20 39C23 36.5 26 36.5 29 39C32 41.5 35 41.5 38 39C40.5 36.9 42.5 36.7 44 37.8"
+        stroke="#38bdf8" stroke-width="2.8" stroke-linecap="round"/>
+  <path d="M22.5 46C25 44 27.5 44 30 46C32.5 48 35 48 37.5 46C39.2 44.6 40.5 44.4 41.5 45"
+        stroke="#22d3ee" stroke-width="2.4" stroke-linecap="round"/>
+  <!-- Punto de telemetría -->
+  <circle cx="32" cy="24" r="3" fill="#38bdf8"/>
+</svg>

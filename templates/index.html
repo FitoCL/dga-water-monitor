@@ -6,6 +6,7 @@
   <meta name="csrf-token" content="{{ csrf_token }}">
   <meta name="admin-required" content="{{ 'true' if admin_required else 'false' }}">
   <title>DGA Water Monitor - Sistema de Monitoreo Hidrológico y Alertas en Tiempo Real</title>
+  <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='logo.svg', v='1') }}">
 
   <!-- Librerías servidas localmente (sin dependencias de CDN de terceros) -->
   <link rel="stylesheet" href="{{ url_for('static', filename='vendor/leaflet/leaflet.css', v='4') }}">
@@ -15,7 +16,7 @@
 <body>
   <header class="navbar">
     <div class="nav-brand">
-      <i class="fa-solid fa-water-ladder brand-icon"></i>
+      <img src="{{ url_for('static', filename='logo.svg', v='1') }}" alt="DGA Water Monitor" class="brand-logo-svg" width="34" height="34">
       <div>
         <h1>DGA Water Monitor</h1>
         <span class="subtitle">Monitoreo hidrométrico, ríos, embalses y lagos DGA (MOP Chile)</span>
@@ -28,6 +29,10 @@
     </div>
 
     <div class="nav-actions">
+      <button id="btn-email-alerts" class="btn btn-hud-email" type="button" title="Configurar alertas personalizadas por correo electrónico">
+        <i class="fa-solid fa-envelope"></i>
+        <span>Alertas correo</span>
+      </button>
       <button id="btn-history" class="btn btn-hud-history" type="button" title="Ver registro histórico temporal de alertas (hasta 1 año)">
         <i class="fa-solid fa-clock-rotate-left"></i>
         <span>Historial alertas</span>
@@ -432,7 +437,55 @@
     </div>
   </div>
 
+  <div id="modal-email-alerts" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="email-modal-title">
+    <div class="modal-card hud-email-card">
+      <div class="email-modal-head">
+        <div>
+          <div class="history-kicker">NOTIFICACIONES PERSONALIZADAS · MULTI-USUARIO</div>
+          <h2 id="email-modal-title">Alertas por Correo Electrónico</h2>
+        </div>
+        <button id="email-modal-close" class="btn-close" type="button" aria-label="Cerrar">&times;</button>
+      </div>
+      <form id="email-alert-form" class="email-alert-form">
+        <div class="email-stations-head">
+          <label class="email-label" for="email-sub-input">Ingresa el correo para ver si esta suscrito</label>
+          <span id="email-sub-status" class="email-count-badge hidden">--</span>
+        </div>
+        <input id="email-sub-input" type="email" class="form-input" required placeholder="tu.correo@ejemplo.cl" autocomplete="email">
+
+        <div class="email-levels-row">
+          <span class="email-label">Niveles a notificar:</span>
+          <label class="email-chk"><input type="checkbox" name="email-level" value="CRITICO" checked> Crítica</label>
+          <label class="email-chk"><input type="checkbox" name="email-level" value="ADVERTENCIA" checked> Advertencia</label>
+          <label class="email-chk"><input type="checkbox" name="email-level" value="PREVENTIVA"> Preventiva</label>
+        </div>
+
+        <div class="email-stations-head">
+          <label class="email-label" for="email-station-search">Selecciona los ríos o estaciones:</label>
+          <button id="email-selected-count" class="email-count-badge email-count-btn" type="button" title="Filtrar para ver solo los ríos seleccionados">0 seleccionados</button>
+        </div>
+        <input id="email-station-search" type="search" class="form-input" placeholder="Buscar río, estación o comuna...">
+        <div id="email-station-list" class="email-station-list"></div>
+
+        <div class="email-form-actions" style="gap: 8px; flex-wrap: wrap;">
+          <button id="btn-pause-email-sub" class="hud-pill hud-pill-zip hidden" type="button">
+            <i class="fa-solid fa-pause" aria-hidden="true"></i>
+            <span>Pausar alertas</span>
+          </button>
+          <button id="btn-deact-email-sub" class="hud-pill hud-pill-subtle hidden" type="button" style="border-color: rgba(239,68,68,0.5); color: #fca5a5;">
+            <i class="fa-solid fa-trash-can" aria-hidden="true"></i>
+            <span>Desactivar alertas</span>
+          </button>
+          <button id="btn-save-email-sub" class="hud-pill hud-pill-excel" type="submit">
+            <i class="fa-solid fa-paper-plane" aria-hidden="true"></i>
+            <span>Guardar alerta por correo</span>
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <script src="{{ url_for('static', filename='vendor/leaflet/leaflet.js', v='4') }}"></script>
-  <script src="{{ url_for('static', filename='app.js', v='61') }}"></script>
+  <script src="{{ url_for('static', filename='app.js', v='68') }}"></script>
 </body>
 </html>

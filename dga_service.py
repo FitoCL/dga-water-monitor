@@ -938,6 +938,18 @@ class DGAService:
             self.cache["alertas_oficiales"] = items
             self.cache["alertas_oficiales_updated"] = iso(now())
         log.info("Alertas oficiales DGA activas: %d", len(items))
+        if getattr(self, "on_alerts_callback", None):
+            try:
+                al_list = self.get_alertas()
+                for al in al_list:
+                    if not al.get("comuna") or not al.get("region_nombre"):
+                        _, meta = self._station_name(base_code(al.get("codigo") or ""))
+                        if meta:
+                            al.setdefault("comuna", meta.get("comuna") or "")
+                            al.setdefault("region_nombre", meta.get("region_nombre") or "")
+                self.on_alerts_callback(al_list)
+            except Exception as e:
+                log.warning("Error en callback de alertas: %s", e)
         return items
 
     # ------------------------------------------------------------------ sincronización

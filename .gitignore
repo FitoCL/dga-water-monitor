@@ -11,3 +11,6 @@ data/history_archives/
 data/rivers_cache.json
 data/*.bak
 data/.tmp_*.json
+data/email_config.json
+data/.email_key
+data/email_subscriptions.db
