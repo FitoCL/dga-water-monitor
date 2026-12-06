@@ -21,7 +21,16 @@ Aplicación web de monitoreo hidrométrico y alertas en tiempo real para **ríos
 
 ---
 
-## Novedades recientes (`v3.1.0`)
+## Novedades recientes (`v3.3.0`)
+
+- **Migración a FastAPI + Uvicorn (ASGI — Asíncrono):**
+  - Backend migrado a **FastAPI** con servidor **Uvicorn**, validación estricta de entradas con **Pydantic** y documentación interactiva automática en `/docs` (Swagger UI).
+  - Escalable en producción Linux con `gunicorn app:app -k uvicorn.workers.UvicornWorker`.
+  - Seguridad intacta: límite de payload (`8 KB` → `413`), cabeceras `CSP`, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `CSRF` + validación de `Origin`.
+- **Instalador y lanzador automático para Windows (`iniciar_dga_monitor.bat`):**
+  - Verifica si Python está instalado (con instalación asistida vía `winget`), crea el entorno virtual `.venv`, instala las dependencias de `requirements.txt`, inicia el servidor y abre `http://127.0.0.1:5000` automáticamente en el navegador.
+
+### Cambios anteriores (`v3.1.0`)
 
 - **Exportación nativa a Excel (`.xlsx`) y Respaldo Anual (`.zip`):**
   - Botón **Exportar datos** en el encabezado del modal histórico (`GET /api/alertas/historial/export`) que genera planillas `.xlsx` nativas en memoria usando únicamente la librería estándar de Python (`zipfile` + `xml.sax.saxutils`), sin dependencias externas.
@@ -57,7 +66,7 @@ Aplicación web de monitoreo hidrométrico y alertas en tiempo real para **ríos
 
 | Capa / Área | Tecnologías y herramientas | Uso en el proyecto |
 | --- | --- | --- |
-| **Backend** | **Python 3**, **Flask**, **Waitress** (WSGI) | Servidor web, API REST (`/api/summary`, `/api/estaciones`, `/api/embalses`, `/api/alertas`, `/api/alertas/cauces`, `/api/alertas/historial`, `/api/umbrales`, `/api/sync`) y programación en segundo plano cada 60 s |
+| **Backend** | **Python 3**, **FastAPI**, **Uvicorn** (ASGI) | Servidor web asíncrono, validación **Pydantic**, API REST (`/api/summary`, `/api/estaciones`, `/api/embalses`, `/api/alertas`, `/api/alertas/cauces`, `/api/alertas/historial`, `/api/umbrales`, `/api/suscripciones`, `/api/sync`), documentación `/docs` y scheduler en segundo plano cada 60 s |
 | **Consumo de datos** | **Requests** (`urllib3` con reintentos y TLS `verify=True`), `csv`, `zipfile` | Integración con servicios ArcGIS REST del MOP (`DGA/ALERTAS`, `DGA/ESTACION_EMBALSE`, `MAPA_BASE/RED_HIDROGRAFICA`) y catálogos/caudales por región (`mapas2.mop.gob.cl`) |
 | **Persistencia** | **JSON atómico** (`tempfile` + `_FILE_WRITE_LOCK` + `os.replace`) | Caché de estaciones (`cache.json`), geometría fluvial (`rivers_cache.json`), reglas de umbrales (`alerts_config.json`) e historial temporal de 30 días (`alerts_history.json`) |
 | **Frontend** | **HTML5**, **CSS3** (Custom Properties, Flexbox, Grid, Keyframes), **JavaScript Vanilla (ES6+)** | Interfaz Obsidian HUD responsiva, construcción segura del DOM sin `.innerHTML` y gráficos **SVG** interactivos con animación de olas |
@@ -69,6 +78,10 @@ Aplicación web de monitoreo hidrométrico y alertas en tiempo real para **ríos
 
 ## Instalación y ejecución local
 
+### Opción rápida en Windows (automática)
+Haz doble clic en **`iniciar_dga_monitor.bat`**. El script verificará Python, creará `.venv`, instalará los requerimientos y abrirá `http://127.0.0.1:5000` en tu navegador.
+
+### Opción manual
 ```bash
 pip install -r requirements.txt
 python app.py

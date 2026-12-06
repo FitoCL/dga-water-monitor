@@ -6,17 +6,17 @@
   <meta name="csrf-token" content="{{ csrf_token }}">
   <meta name="admin-required" content="{{ 'true' if admin_required else 'false' }}">
   <title>DGA Water Monitor - Sistema de Monitoreo Hidrológico y Alertas en Tiempo Real</title>
-  <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='logo.svg', v='1') }}">
+  <link rel="icon" type="image/svg+xml" href="/static/logo.svg?v=1">
 
   <!-- Librerías servidas localmente (sin dependencias de CDN de terceros) -->
-  <link rel="stylesheet" href="{{ url_for('static', filename='vendor/leaflet/leaflet.css', v='4') }}">
-  <link rel="stylesheet" href="{{ url_for('static', filename='vendor/fontawesome/css/all.min.css', v='4') }}">
-  <link rel="stylesheet" href="{{ url_for('static', filename='style.css', v='38') }}">
+  <link rel="stylesheet" href="/static/vendor/leaflet/leaflet.css?v=4">
+  <link rel="stylesheet" href="/static/vendor/fontawesome/css/all.min.css?v=4">
+  <link rel="stylesheet" href="/static/style.css?v=38">
 </head>
 <body>
   <header class="navbar">
     <div class="nav-brand">
-      <img src="{{ url_for('static', filename='logo.svg', v='1') }}" alt="DGA Water Monitor" class="brand-logo-svg" width="34" height="34">
+      <img src="/static/logo.svg?v=1" alt="DGA Water Monitor" class="brand-logo-svg" width="34" height="34">
       <div>
         <h1>DGA Water Monitor</h1>
         <span class="subtitle">Monitoreo hidrométrico, ríos, embalses y lagos DGA (MOP Chile)</span>
@@ -38,7 +38,7 @@
         <span>Historial alertas</span>
         <span id="history-badge" class="history-count-pill">0</span>
       </button>
-      <div class="live-pill" id="live-pill">
+      <div class="live-pill" id="live-pill" role="button" tabindex="0" title="Ver estado de salud de las fuentes online">
         <span class="live-indicator"></span>
         <span id="sync-status">Conectando...</span>
       </div>
@@ -187,6 +187,9 @@
             <option value="light">Claro (OSM)</option>
             <option value="topo">Topográfico Claro (Esri)</option>
             <option value="sat">Satelital (Esri)</option>
+            <option value="sat_streets">Satelital + Calles (Esri)</option>
+            <option value="google_sat">Satelital + Calles (Google)</option>
+            <option value="google_dark">Calles (Google Dark)</option>
           </select>
         </div>
 
@@ -448,7 +451,7 @@
       </div>
       <form id="email-alert-form" class="email-alert-form">
         <div class="email-stations-head">
-          <label class="email-label" for="email-sub-input">Ingresa el correo para ver si esta suscrito</label>
+          <label class="email-label" for="email-sub-input">Ingresa el correo para ver si estas suscrito</label>
           <span id="email-sub-status" class="email-count-badge hidden">--</span>
         </div>
         <input id="email-sub-input" type="email" class="form-input" required placeholder="tu.correo@ejemplo.cl" autocomplete="email">
@@ -485,7 +488,20 @@
     </div>
   </div>
 
-  <script src="{{ url_for('static', filename='vendor/leaflet/leaflet.js', v='4') }}"></script>
-  <script src="{{ url_for('static', filename='app.js', v='68') }}"></script>
+  <div id="modal-health" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="health-modal-title">
+    <div class="modal-card hud-email-card">
+      <div class="email-modal-head">
+        <div>
+          <div class="history-kicker">DIAGNÓSTICO EN VIVO · FUENTES ONLINE</div>
+          <h2 id="health-modal-title">Estado de Salud por Fuente</h2>
+        </div>
+        <button id="health-modal-close" class="btn-close" type="button" aria-label="Cerrar">&times;</button>
+      </div>
+      <div id="health-sources-list" class="health-sources-list"></div>
+    </div>
+  </div>
+
+  <script src="/static/vendor/leaflet/leaflet.js?v=4"></script>
+  <script src="/static/app.js?v=73"></script>
 </body>
 </html>
